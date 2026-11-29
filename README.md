@@ -1,37 +1,25 @@
-# Simulador de Armas y Campo de Tiro — API (FastAPI + Render + Supabase)
+# Simulador de Armas y Campo de Tiro — API v2 (FastAPI + JWT Supabase Auth)
 
-Backend REST en Python (FastAPI) encargado del catálogo de 15 armas, registro de jugadores, inventario, tienda, ranking global y validación anti-trampas contra PostgreSQL en Supabase.
+Backend REST en Python (FastAPI) protegido con **JWT de Supabase Auth** y registro/inicio de sesión por correo electrónico, conectado a PostgreSQL en Supabase y listo para desplegar en Render.
 
-## Archivos incluidos
-- `main.py`: Servidor FastAPI con todos los endpoints.
-- `requirements.txt`: Dependencias de Python.
-- `render.yaml`: Configuración automática (Blueprint) para desplegar en Render.
-- `.env.example`: Plantilla de variables de entorno para pruebas locales.
-- `.gitignore`: Exclusiones estándar para Git.
-
-## Despliegue rápido en Render
-1. Sube estos archivos a un repositorio en GitHub.
-2. En Render elige **New → Blueprint** (o **New → Web Service**) y conecta el repositorio.
-3. Confirma las variables de entorno:
-   - `SUPABASE_URL`: `https://mutsskjrcquldmujbytd.supabase.co`
-   - `SUPABASE_SERVICE_KEY`: copia la clave `service_role` desde Supabase (`Project Settings → API Keys`).
-4. Verifica el despliegue abriendo `https://TU-SERVICIO.onrender.com/ping` o la documentación interactiva en `/docs`.
-
-## Ejecución local
-```bash
-python -m venv .venv
-source .venv/bin/activate  # En Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env       # Completa SUPABASE_SERVICE_KEY
-uvicorn main:app --reload
-```
-
-## Endpoints disponibles
+## Endpoints públicos
 - `GET /ping`: Estado del servidor y warm-up.
 - `GET /armas`: Catálogo completo de 15 armas ordenadas por precio.
-- `POST /jugadores/registrar`: Crea jugador y asigna el arma inicial gratuita.
-- `GET /jugadores/{jugador_id}/perfil`: Perfil, saldo e inventario desbloqueado.
-- `POST /jugadores/equipar`: Equipa un arma ya desbloqueada en el inventario.
-- `POST /partidas/finalizar`: Valida cadencia/estadísticas, guarda partida y suma monedas.
-- `POST /tienda/comprar`: Descuenta monedas, desbloquea y equipa el arma.
 - `GET /ranking`: Top 10 global o filtrado con `?arma_id=1`.
+
+## Autenticación (Correo + JWT)
+- `POST /auth/registro`: Recibe `{ email, password, apodo }`, crea el usuario en Supabase Auth (`auth.users`) y su perfil en `public.jugadores` con arma inicial gratuita, y devuelve `access_token` (JWT) y `refresh_token`.
+- `POST /auth/login`: Recibe `{ email, password }` y devuelve `access_token` (JWT), `refresh_token`, `jugador` y `armas_desbloqueadas`.
+- `POST /auth/refresh`: Recibe `{ refresh_token }` y renueva el par de tokens JWT.
+
+## Endpoints protegidos (`Authorization: Bearer <access_token>`)
+- `GET /jugadores/me`: Perfil, saldo e inventario del jugador autenticado.
+- `GET /jugadores/{jugador_id}/perfil`: Solo accesible para el propio dueño del token.
+- `POST /jugadores/equipar`: Equipa un arma desbloqueada del jugador autenticado.
+- `POST /partidas/finalizar`: Valida cadencia anti-trampas, guarda partida y suma monedas al jugador autenticado.
+- `POST /tienda/comprar`: Descuenta monedas, desbloquea y equipa el arma del jugador autenticado.
+
+## Despliegue en Render
+1. Sube estos archivos a tu repositorio `angelvalentin-dev/simulador_armas_api` en GitHub.
+2. Render redesplegará automáticamente usando `SUPABASE_URL` y `SUPABASE_SERVICE_KEY` (opcionalmente puedes definir `SUPABASE_ANON_KEY`).
+3. Verifica en `/docs` usando el botón **Authorize** con el `access_token` devuelto por `/auth/registro` o `/auth/login`.

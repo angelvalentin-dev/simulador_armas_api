@@ -188,12 +188,31 @@ def listar_armas():
 @app.get("/ranking")
 def obtener_ranking(arma_id: Optional[int] = None):
     consulta = supabase_admin.table("partidas").select(
-        "puntaje, aciertos, disparos_totales, tiros_al_centro, jugadores(apodo), armas(nombre)"
+        "jugador_id, puntaje, aciertos, disparos_totales, tiros_al_centro, jugadores(apodo), armas(nombre)"
     )
     if arma_id is not None:
         consulta = consulta.eq("arma_id", arma_id)
-    res = consulta.order("puntaje", desc=True).limit(10).execute()
-    return res.data
+    res = consulta.order("puntaje", desc=True).order("tiros_al_centro", desc=True).limit(200).execute()
+
+    # Mantener únicamente la mejor partida de cada jugador (sin duplicados en el ranking)
+    vistos: set[str] = set()
+    ranking_unico = []
+    for fila in res.data:
+        jid = fila.get("jugador_id")
+        if not jid or jid in vistos:
+            continue
+        vistos.add(jid)
+        ranking_unico.append({
+            "puntaje": fila["puntaje"],
+            "aciertos": fila["aciertos"],
+            "disparos_totales": fila["disparos_totales"],
+            "tiros_al_centro": fila["tiros_al_centro"],
+            "jugadores": fila["jugadores"],
+            "armas": fila["armas"],
+        })
+        if len(ranking_unico) >= 10:
+            break
+    return ranking_unico
 
 
 # ---------------- Autenticación por Correo + JWT ----------------
